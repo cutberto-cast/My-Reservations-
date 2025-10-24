@@ -1,0 +1,154 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  password      String?
+  image         String?   @default("/default-avatar.jpg")
+  role          UserRole  @default(CLIENT)
+  phone         String?
+  
+  // Relaciones
+  profile       ProfessionalProfile?
+  services      Service[]
+  clientBookings  Booking[] @relation("ClientBookings")
+  professionalBookings Booking[] @relation("ProfessionalBookings")
+  clientReviews Review[] @relation("ReviewClient")
+  professionalReviews Review[] @relation("ReviewProfessional")
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("users")
+}
+
+model ProfessionalProfile {
+  id          String   @id @default(cuid())
+  user        User     @relation(fields: [userId], references: [id])
+  userId      String   @unique
+  bio         String?  @default("Profesional dedicado a brindar servicios de calidad")
+  specialty   ServiceCategory
+  experience  Int?     @default(1)
+  education   String?  @default("Certificación profesional")
+  languages   String[] @default(["Español"])
+  isVerified  Boolean  @default(false)
+  
+  address     String?  @default("Ciudad de México")
+  city        String?  @default("CDMX")
+  latitude    Float?
+  longitude   Float?
+  
+  rating      Float?   @default(4.5)
+  reviewCount Int      @default(0)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("professional_profiles")
+}
+
+model Service {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  price       Float
+  duration    Int
+  category    ServiceCategory
+  
+  professional User    @relation(fields: [professionalId], references: [id])
+  professionalId String
+  
+  isActive    Boolean  @default(true)
+  maxClients  Int      @default(1)
+  image       String?  @default("/service-default.jpg")
+  
+  bookings    Booking[]
+  reviews     Review[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("services")
+}
+
+model Booking {
+  id          String      @id @default(cuid())
+  service     Service     @relation(fields: [serviceId], references: [id])
+  serviceId   String
+  client      User        @relation("ClientBookings", fields: [clientId], references: [id])
+  clientId    String
+  professional User       @relation("ProfessionalBookings", fields: [professionalId], references: [id])
+  professionalId String
+  date        DateTime
+  startTime   DateTime
+  endTime     DateTime
+  status      BookingStatus @default(PENDING)
+  totalAmount Float
+  clientNotes String?     @default("")
+  professionalNotes String?
+  paymentStatus PaymentStatus @default(PENDING)
+  paymentMethod String?    @default("card")
+  review      Review?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@map("bookings")
+}
+
+model Review {
+  id          String   @id @default(cuid())
+  booking     Booking  @relation(fields: [bookingId], references: [id])
+  bookingId   String   @unique
+  client      User     @relation("ReviewClient", fields: [clientId], references: [id])
+  clientId    String
+  professional User    @relation("ReviewProfessional", fields: [professionalId], references: [id])
+  professionalId String
+  service     Service  @relation(fields: [serviceId], references: [id])
+  serviceId   String
+  rating      Int
+  comment     String?
+  isVisible   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  
+  @@map("reviews")
+}
+
+enum UserRole {
+  CLIENT
+  PROFESSIONAL
+  ADMIN
+}
+
+enum ServiceCategory {
+  MASSAGE_THERAPY
+  FITNESS_TRAINING
+  NUTRITION
+  MENTAL_HEALTH
+  BEAUTY_CARE
+  YOGA_INSTRUCTOR
+  PERSONAL_TRAINER
+  PHYSIOTHERAPY
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
